@@ -1,0 +1,619 @@
+/* Basic page styles */
+body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: #111;
+  color: #f5f5f5;
+}
+
+body:has(#training-area:not(.hidden)) {
+  overflow: hidden;
+}
+
+/* Hide elements with the hidden class */
+.hidden {
+  display: none;
+}
+
+/* Ensure the training area is hidden when it carries the hidden class.  Without
+   this rule the #training-area selector, which sets display: flex, can
+   override the generic .hidden rule due to higher specificity. */
+#training-area.hidden {
+  display: none !important;
+}
+
+/* Overlay styling for introduction */
+#overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+#overlay h1 {
+  margin-bottom: 0.5rem;
+  font-size: 2rem;
+}
+#overlay p {
+  margin-bottom: 1.5rem;
+  font-size: 1rem;
+  max-width: 600px;
+}
+#enter-btn {
+  padding: 12px 24px;
+  font-size: 1rem;
+  background-color: #0066cc;
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+}
+#enter-btn:hover {
+  background-color: #1d79e4;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Training area layout */
+#training-area {
+  height: 100vh;
+  padding: 0.6rem;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(170px, 0.42fr);
+  grid-template-areas:
+    "mission mission"
+    "window instructor"
+    "cockpit gauges";
+  gap: 0.6rem;
+  overflow: hidden;
+}
+
+.mission-bar,
+.instructor-panel {
+  background-color: #1e1e1e;
+  border: 1px solid #383838;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.mission-bar {
+  grid-area: mission;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+}
+
+.panel-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #91a4b7;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#mission-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mission-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.mission-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.mission-buttons button,
+.instructor-actions button,
+.xr-entry button {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #4c5f6c;
+  border-radius: 4px;
+  background-color: #26313a;
+  color: #f5f5f5;
+  cursor: pointer;
+}
+
+.mission-buttons button:hover,
+.instructor-actions button:hover:not(:disabled),
+.xr-entry button:hover:not(:disabled) {
+  border-color: #0af;
+}
+
+.xr-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid #33424d;
+  white-space: nowrap;
+}
+
+.xr-entry button {
+  border-color: #286d8f;
+  background-color: #123548;
+}
+
+.xr-entry button.active {
+  border-color: #86dc9c;
+  background-color: #22563b;
+}
+
+.xr-entry button.error {
+  border-color: #e07f7f;
+  background-color: #5a2525;
+}
+
+.xr-entry span {
+  color: #aebdca;
+  font-size: 0.8rem;
+}
+
+body.xr-cockpit-active .xr-entry {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 20000;
+  padding: 0.55rem;
+  border: 1px solid #33424d;
+  border-radius: 6px;
+  background-color: rgba(23, 27, 31, 0.94);
+  pointer-events: auto;
+}
+
+body.xr-cockpit-active {
+  background-color: transparent;
+}
+
+body.xr-cockpit-active #training-area {
+  display: block;
+  padding: 0;
+  background-color: transparent;
+}
+
+body.xr-cockpit-active .mission-bar {
+  position: fixed;
+  inset: 0;
+  z-index: 19999;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+body.xr-cockpit-active .mission-bar > div:first-child,
+body.xr-cockpit-active .mission-buttons,
+body.xr-cockpit-active #front-window,
+body.xr-cockpit-active #instructor-panel,
+body.xr-cockpit-active #cockpit,
+body.xr-cockpit-active #gauges {
+  display: none !important;
+}
+
+body.xr-cockpit-active .mission-actions {
+  display: block;
+}
+
+body.xr-cockpit-active .xr-entry span {
+  color: #dbe7f1;
+}
+
+.mission-buttons button.active {
+  background-color: #0066cc;
+  border-color: #44baff;
+}
+
+.mission-buttons button.complete::after {
+  content: " done";
+  color: #86dc9c;
+  font-size: 0.75rem;
+}
+
+.mission-buttons button.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.mission-buttons button.locked::after {
+  content: " locked";
+  color: #c98a8a;
+  font-size: 0.75rem;
+}
+
+.instructor-panel {
+  grid-area: instructor;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.instructor-header,
+.instructor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.mission-progress {
+  color: #b8c2cc;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Front window styling for the 3D scene.  It hosts the Three.js renderer. */
+#front-window {
+  grid-area: window;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background-color: #000;
+  border-radius: 6px;
+}
+
+/* Instruction text styling */
+.instruction {
+  padding: 0.75rem 0 0;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.correction {
+  display: none;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-left: 3px solid #e0b13f;
+  border-radius: 4px;
+  background-color: rgba(224, 177, 63, 0.12);
+  color: #f4dc9a;
+  line-height: 1.35;
+}
+
+.correction.visible {
+  display: block;
+}
+
+.instructor-actions {
+  margin-top: auto;
+  padding-top: 0.7rem;
+  justify-content: flex-end;
+}
+
+#next-step {
+  display: none;
+}
+
+/* Cockpit layout: horizontally arranged sections */
+.cockpit {
+  grid-area: cockpit;
+  min-height: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.55rem;
+  justify-content: space-around;
+  background-color: #1e1e1e;
+  padding: 0.55rem;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.control-section {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.45rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.control-section h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.control-label {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  color: #aaa;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Cyclic control representation */
+.cyclic {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  border: 2px solid #666;
+  border-radius: 50%;
+  background-color: #333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Horizontal and vertical lines */
+.cyclic::before,
+.cyclic::after {
+  content: "";
+  position: absolute;
+  background-color: #555;
+}
+.cyclic::before {
+  width: 2px;
+  height: 100%;
+}
+.cyclic::after {
+  height: 2px;
+  width: 100%;
+}
+
+/* Indicator inside cyclic */
+.cyclic-indicator {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #0af;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Collective control styling */
+.collective-container {
+  position: relative;
+  height: 108px;
+  width: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #333;
+  border: 2px solid #666;
+  border-radius: 6px;
+}
+
+.collective {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 20px;
+  height: 108px;
+}
+
+.throttle-section {
+  max-width: 150px;
+}
+
+.governor-toggle {
+  width: 100%;
+  padding: 0.38rem 0.45rem;
+  border: 1px solid #4c5f6c;
+  border-radius: 4px;
+  background-color: #26313a;
+  color: #f5f5f5;
+  cursor: pointer;
+}
+
+.governor-toggle[aria-pressed="true"] {
+  border-color: #86dc9c;
+  color: #b6f0c4;
+}
+
+.throttle-readout {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.45rem 0;
+  color: #b8c2cc;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.throttle {
+  width: 100%;
+}
+
+.throttle:disabled {
+  opacity: 0.45;
+}
+
+/* Pedals styling */
+.pedals {
+  display: flex;
+  gap: 0.55rem;
+  margin-top: 1.9rem;
+}
+.pedal {
+  width: 48px;
+  height: 34px;
+  background-color: #333;
+  border: 2px solid #666;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-weight: bold;
+  color: #999;
+}
+.pedal.active {
+  background-color: #0af;
+  color: #fff;
+  border-color: #0af;
+}
+
+.is-highlighted {
+  border-color: #0af !important;
+  box-shadow: 0 0 0 2px rgba(0, 170, 255, 0.22), 0 0 24px rgba(0, 170, 255, 0.18);
+}
+
+.control-section.is-highlighted,
+.gauge.is-highlighted,
+.instructor-panel.is-highlighted {
+  background-color: rgba(0, 170, 255, 0.08);
+}
+
+/* Gauges styling */
+.gauges {
+  grid-area: gauges;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  align-content: start;
+  gap: 0.45rem;
+  background-color: #1e1e1e;
+  padding: 0.55rem;
+  border-radius: 6px;
+  overflow: auto;
+}
+.gauge {
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.35rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.gauge h4 {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+}
+.gauge-value {
+  display: block;
+  min-height: 1rem;
+  margin-bottom: 0.25rem;
+  color: #ddd;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.gauge-bar {
+  width: 100%;
+  height: 8px;
+  background-color: #444;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.gauge-fill {
+  height: 100%;
+  width: 50%;
+  background-color: #0af;
+}
+.gauge-fill-altitude {
+  background-color: #39c56a;
+}
+.gauge-fill-airspeed {
+  background-color: #e0b13f;
+}
+.gauge-fill-vsi {
+  background-color: #c57cff;
+}
+.gauge-fill-rpm {
+  background-color: #ff6b5f;
+}
+
+/* Front window for 3D view */
+.front-window {
+  width: 100%;
+  height: 100%;
+  background-color: #000;
+  border: 2px solid #666;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body:has(#training-area:not(.hidden)) {
+    overflow: auto;
+  }
+
+  #training-area {
+    height: auto;
+    min-height: 100vh;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(280px, 42vh) auto auto auto;
+    grid-template-areas:
+      "mission"
+      "window"
+      "instructor"
+      "cockpit"
+      "gauges";
+    overflow: visible;
+  }
+
+  .cockpit {
+    flex-wrap: wrap;
+  }
+
+  .control-section {
+    min-width: 150px;
+  }
+}
+
+@media (max-width: 620px) {
+  #training-area {
+    padding: 0.75rem;
+  }
+
+  .mission-bar,
+  .instructor-header,
+  .instructor-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .mission-buttons {
+    justify-content: stretch;
+  }
+
+  .mission-buttons button,
+  .instructor-actions button {
+    flex: 1;
+  }
+
+  .control-section {
+    min-width: 150px;
+  }
+
+  .control-label {
+    text-align: center;
+  }
+}

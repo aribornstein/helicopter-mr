@@ -1,0 +1,14 @@
+{
+  "servers": {
+    "iwsdk-dev-mcp": {
+      "command": "node",
+      "args": [
+        "/Users/aribornstein/Downloads/helicopter-mr/node_modules/@iwsdk/vite-plugin-dev/dist/mcp-server.js",
+        "--port",
+        "5173",
+        "--client-version",
+        "0.3.1"
+      ]
+    }
+  }
+}

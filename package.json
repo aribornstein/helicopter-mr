@@ -1,0 +1,24 @@
+{
+  "name": "helicopter-mr",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:iwsdk": "IWSDK_DEV=1 vite --host 127.0.0.1",
+    "dev:iwsdk:collaborate": "IWSDK_DEV=1 IWSDK_AI_MODE=collaborate vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "check": "tsc --noEmit && node --check script.js && node --check script3d-three.js && node --check src/trainingCore.js && node --check src/flightPhysics.js && node --check src/xrDebugSession.js && node --check src/xrScene.js && node --check src/xrInputAdapter.js"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@iwsdk/cli": "^0.3.2",
+    "@iwsdk/vite-plugin-dev": "^0.3.1",
+    "@types/node": "^24.10.1",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.2"
+  }
+}

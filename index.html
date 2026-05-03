@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Helicopter Familiarization Trainer</title>
+    <!-- Link external stylesheet -->
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Overlay shown before entering training -->
+    <div id="overlay">
+      <h1>Helicopter Familiarization Trainer</h1>
+      <p>Prepare for your first helicopter lesson by exploring the cockpit and controls.</p>
+      <button id="enter-btn">Enter Training</button>
+    </div>
+
+    <!-- Main training area hidden until user starts -->
+    <div id="training-area" class="hidden">
+      <div id="mission-bar" class="mission-bar">
+        <div>
+          <span class="panel-label">Training Mode</span>
+          <h2 id="mission-title">Free Practice</h2>
+        </div>
+        <div class="mission-actions">
+          <div id="mission-buttons" class="mission-buttons" aria-label="Training modes"></div>
+          <div class="xr-entry">
+            <button id="xr-cockpit-toggle" type="button" disabled>Checking XR</button>
+            <span id="xr-cockpit-status" aria-live="polite">Checking XR</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Front window for 3D view.  This container will host the Three.js renderer -->
+      <div id="front-window" class="front-window"></div>
+
+      <div id="instructor-panel" class="instructor-panel">
+        <div class="instructor-header">
+          <span class="panel-label">Instructor</span>
+          <span id="mission-progress" class="mission-progress">Step 1 of 1</span>
+        </div>
+        <div id="instruction" class="instruction"></div>
+        <div id="correction" class="correction" aria-live="polite"></div>
+        <div class="instructor-actions">
+          <button id="restart-mission" type="button">Restart</button>
+          <button id="mute-voice" type="button" aria-pressed="false">Mute voice</button>
+          <button id="next-step" type="button">Continue</button>
+        </div>
+      </div>
+
+      <!-- Cockpit panel containing interactive controls -->
+      <div id="cockpit" class="cockpit">
+        <!-- Cyclic control representation -->
+        <div class="control-section" data-highlight="cyclic">
+          <h3>Cyclic</h3>
+          <div id="cyclic" class="cyclic">
+            <div id="cyclic-indicator" class="cyclic-indicator"></div>
+          </div>
+          <p class="control-label">Use mouse or arrow keys to move the cyclic.</p>
+        </div>
+        <!-- Collective control representation -->
+        <div class="control-section" data-highlight="collective">
+          <h3>Collective</h3>
+          <div class="collective-container">
+            <input type="range" id="collective" class="collective" min="0" max="100" value="50" orient="vertical" />
+          </div>
+          <p class="control-label">Use W/S keys or drag to adjust the collective.</p>
+        </div>
+        <!-- Throttle/governor representation.  This is visually grouped near the collective because R22/R44-style throttle awareness belongs there. -->
+        <div class="control-section throttle-section" data-highlight="throttle">
+          <h3>Throttle</h3>
+          <button id="governor-toggle" class="governor-toggle" type="button" aria-pressed="true">Governor On</button>
+          <div class="throttle-readout">
+            <span id="governor-status">GOV</span>
+            <span id="throttle-value">100%</span>
+          </div>
+          <input type="range" id="throttle" class="throttle" min="0" max="100" value="100" disabled />
+          <p class="control-label">Use G for governor, [ and ] for manual throttle.</p>
+        </div>
+        <!-- Pedals control representation -->
+        <div class="control-section pedals-section" data-highlight="pedals">
+          <h3>Pedals</h3>
+          <div id="pedals" class="pedals">
+            <div id="pedal-left" class="pedal">L</div>
+            <div id="pedal-right" class="pedal">R</div>
+          </div>
+          <p class="control-label">Press A/D keys or click to press pedals.</p>
+        </div>
+      </div>
+
+      <!-- Gauges area -->
+      <div id="gauges" class="gauges">
+        <div class="gauge" data-highlight="pitch">
+          <h4>Pitch</h4>
+          <span id="value-pitch" class="gauge-value">0 deg</span>
+          <div class="gauge-bar"><div id="gauge-pitch" class="gauge-fill"></div></div>
+        </div>
+        <div class="gauge" data-highlight="roll">
+          <h4>Roll</h4>
+          <span id="value-roll" class="gauge-value">0 deg</span>
+          <div class="gauge-bar"><div id="gauge-roll" class="gauge-fill"></div></div>
+        </div>
+        <div class="gauge" data-highlight="heading">
+          <h4>Heading</h4>
+          <span id="value-yaw" class="gauge-value">000 deg</span>
+          <div class="gauge-bar"><div id="gauge-yaw" class="gauge-fill"></div></div>
+        </div>
+        <div class="gauge" data-highlight="altitude">
+          <h4>Altitude</h4>
+          <span id="value-altitude" class="gauge-value">2 m</span>
+          <div class="gauge-bar"><div id="gauge-altitude" class="gauge-fill gauge-fill-altitude"></div></div>
+        </div>
+        <div class="gauge" data-highlight="airspeed">
+          <h4>Airspeed</h4>
+          <span id="value-airspeed" class="gauge-value">0 kt</span>
+          <div class="gauge-bar"><div id="gauge-airspeed" class="gauge-fill gauge-fill-airspeed"></div></div>
+        </div>
+        <div class="gauge" data-highlight="vsi">
+          <h4>VSI</h4>
+          <span id="value-vsi" class="gauge-value">0.0 m/s</span>
+          <div class="gauge-bar"><div id="gauge-vsi" class="gauge-fill gauge-fill-vsi"></div></div>
+        </div>
+        <div class="gauge" data-highlight="rpm">
+          <h4>Rotor RPM</h4>
+          <span id="value-rpm" class="gauge-value">100%</span>
+          <div class="gauge-bar"><div id="gauge-rpm" class="gauge-fill gauge-fill-rpm"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D initialization script using Three.js -->
+    <script type="module" src="./script3d-three.js"></script>
+    <!-- WebXR cockpit session bridge for IWSDK/MCP debugging and trainer entry -->
+    <script type="module" src="./src/xrDebugSession.js"></script>
+    <!-- 2D controls and mission logic -->
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>
