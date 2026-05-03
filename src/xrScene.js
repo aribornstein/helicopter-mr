@@ -31,7 +31,7 @@ const sceneState = {
     title: '',
     step: '',
     prompt: '',
-    anchor: 'dashboard',
+    anchor: 'gauge-strip',
     targetCount: 0,
     lastAction: '',
   },
@@ -397,6 +397,8 @@ function applyCockpitAnchorPreset(anchor, presetName = cockpitAnchorState.preset
 
 function recenterCockpitAnchor(anchor, camera, time = performance.now()) {
   const preset = cockpitAnchorPresets[cockpitAnchorState.preset] || cockpitAnchorPresets['normal-seated'];
+  cockpitAnchorState.seatedHeight = preset.seatedHeight;
+  cockpitAnchorState.forwardDistance = preset.forwardDistance;
   const cameraWorldPosition = new THREE.Vector3();
   const cameraWorldDirection = new THREE.Vector3();
   camera.getWorldPosition(cameraWorldPosition);

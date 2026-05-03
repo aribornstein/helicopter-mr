@@ -314,7 +314,7 @@ src/xrDebugSession.js
   WebXR cockpit session bridge for IWSDK/MCP verification and app entry. It powers the in-app `Enter XR cockpit` / `Exit XR cockpit` control, requests an `immersive-ar` session, exposes `window.xrDebugSession`, `window.startXrCockpit()`, and `window.endXrCockpit()` for Playwright inspection, promotes the active exit control above the IWSDK runtime canvas, and hides the desktop trainer panels while XR is active.
 
 src/xrScene.js
-  mixed-reality WebXR cockpit scene. It starts from the cockpit session, renders cyclic/collective/throttle/pedals/gauges as room-anchored controls, shows cyclic/collective grab affordances, adds visible left/right controller grip models with rays, adds a framed outside-world window in front of the pilot, includes a readable live instrument strip, integrates mission/instructor controls into that same gauge strip with mission, restart, and next-step targets, and mirrors the shared `window.controlState`, `mode`, `worldWindowVisible`, `gauges`, `inputModels`, `missionPanel`, and `grabState` into `window.xrSceneState`.
+  mixed-reality WebXR cockpit scene. It starts from the cockpit session, creates a recenterable `CockpitAnchor`, renders cyclic/collective/throttle/pedals/gauges/window under that anchor as room-facing controls, shows cyclic/collective grab affordances, adds visible left/right controller grip models with rays, adds a framed outside-world window in front of the pilot, includes a readable live instrument strip, integrates mission/instructor controls into that same gauge strip with mission, restart, and next-step targets, exposes `window.recenterXrCockpit()`, `window.setXrCockpitAnchorPreset()`, and `window.xrCockpitAnchorPresets`, and mirrors the shared `window.controlState`, `mode`, `worldWindowVisible`, `gauges`, `inputModels`, `missionPanel`, `cockpitAnchor`, and `grabState` into `window.xrSceneState`.
 
 src/xrInputAdapter.js
   first Quest-style input adapter. Right-controller select or IWSDK hold drives cyclic, left-controller select or IWSDK hold drives collective, left gamepad axis can drive pedals, right gamepad buttons are reserved for governor/throttle familiarization, controller position/orientation are exposed for visible grip models, and `window.applyXrInputSample()` provides a VS Code Playwright test hook with temporary grab-hold support.
@@ -341,7 +341,8 @@ Next migration slice:
 1. Extract mission definitions behind a mission factory that receives shared training helpers.
 2. Add proximity hints around the cyclic/collective grab zones.
 3. Refine integrated gauge-strip mission display readability, sizing, and controller ray hit affordances.
-4. Add a reusable IWSDK/Playwright smoke test script for entering XR and driving Missions 1-6.
+4. Add a physical Quest 3 placement pass for `normal-seated`, `compact-room`, and `desk-tabletop` cockpit anchor presets.
+5. Add a reusable IWSDK/Playwright smoke test script for entering XR and driving Missions 1-6.
 ```
 
 Current IWSDK/MCP verification status:
@@ -367,9 +368,13 @@ Confirmed:
 - VS Code embedded Playwright can use the visible IWSDK controller panels: controller `Hold` buttons now map to grab/select state, right-controller X movement drives cyclic, and left-controller Y movement drives collective.
 - VS Code embedded Playwright can verify the XR mission/instructor controls are integrated into the live gauge strip (`window.xrSceneState.missionPanel.anchor === "gauge-strip"`), display mission title, step count, prompt text, and eight ray-selectable targets. XR actions can select Mission 6, advance to the next step, and restart the mission while desktop panels remain hidden.
 - Full embedded-browser smoke test passes with the gauge-strip mission display present: Missions 1-6 all completed through the WebXR input path while XR stayed active, ending on Mission 6 complete in the integrated gauge strip.
+- VS Code embedded Playwright can verify the cockpit is under a recenterable anchor. `window.xrSceneState.cockpitAnchor` reports `mode`, `preset`, `referenceSpace`, `position`, `rotation`, `seatedHeight`, `forwardDistance`, `recenterCount`, and `lastRecenterAt`.
+- VS Code embedded Playwright can verify `local-floor` reference space is used when available, with fallback to `local`, and can exercise `window.setXrCockpitAnchorPreset('compact-room' | 'normal-seated' | 'desk-tabletop')` plus `window.recenterXrCockpit()`.
+- Anchor preset smoke test passes: `normal-seated` places the cockpit at 1.15m high / 1.25m forward, `compact-room` at 1.08m / 1.05m, and `desk-tabletop` at 1.0m / 0.95m, with matching runtime diagnostics.
 
 Not yet fully verified:
 - End-to-end mission completion by a human using only physical Quest controllers/hands. The automated validation confirms the WebXR/IWSDK input path and spatial panel actions, but a real headset pass should still assess comfort, target sizing, and ray-hit ergonomics.
+- Physical-room placement comfort on Quest 3. The app now has recenterable cockpit-anchor presets, but the real headset pass should verify height, distance, floor alignment, and whether controls/window feel comfortably room-anchored in passthrough.
 - MCP active-session `xr_select` commands against the MCP-owned browser tab. The available MCP browser tools expose logs, screenshots, reload, and XR state, but `xr_select` still reports no active session for the embedded page. Visible IWSDK controller-panel controls are verified instead.
 ```
 
