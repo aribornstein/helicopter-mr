@@ -82,7 +82,10 @@ import { integrateFlightState } from './src/flightPhysics.js';
     function animateFallback() {
       frameId = requestAnimationFrame(animateFallback);
       const now = performance.now();
-      const aircraft = integrateFlightState(window.controlState || {}, (now - previousTime) / 1000);
+      const state = window.controlState || {};
+      const aircraft = window.xrSceneState && window.xrSceneState.active
+        ? state.aircraft
+        : integrateFlightState(state, (now - previousTime) / 1000);
       previousTime = now;
       // Maximum degrees for pitch, roll and yaw
       const maxYaw = 360;
@@ -232,11 +235,13 @@ import { integrateFlightState } from './src/flightPhysics.js';
     function animate() {
       frameId = requestAnimationFrame(animate);
       const now = performance.now();
-      const aircraft = integrateFlightState(window.controlState || {}, (now - previousTime) / 1000);
+      const state = window.controlState || {};
+      const aircraft = window.xrSceneState && window.xrSceneState.active
+        ? state.aircraft
+        : integrateFlightState(state, (now - previousTime) / 1000);
       previousTime = now;
 
       // Update windsock based on current wind.
-      const state = window.controlState || {};
       const windX = typeof state.windX === 'number' ? state.windX : 0;
       const windZ = typeof state.windZ === 'number' ? state.windZ : 0;
       const windMag = Math.sqrt(windX * windX + windZ * windZ);

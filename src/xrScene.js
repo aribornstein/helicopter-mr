@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from './trainingCore.js';
+import { integrateFlightState } from './flightPhysics.js';
 import { attachXrInputAdapter, updateXrInputAdapter } from './xrInputAdapter.js';
 
 const sceneState = {
@@ -1236,11 +1237,16 @@ function renderWorldWindow(renderer, windowGroup) {
   }
   const previousXrEnabled = renderer.xr.enabled;
   const previousRenderTarget = renderer.getRenderTarget();
+  const previousClearColor = new THREE.Color();
+  renderer.getClearColor(previousClearColor);
+  const previousClearAlpha = renderer.getClearAlpha();
   renderer.xr.enabled = false;
+  renderer.setClearColor(0x8ed8f3, 1);
   renderer.setRenderTarget(renderTarget);
   renderer.clear(true, true, true);
   renderer.render(worldScene, worldCamera);
   renderer.setRenderTarget(previousRenderTarget);
+  renderer.setClearColor(previousClearColor, previousClearAlpha);
   renderer.xr.enabled = previousXrEnabled;
   windowGroup.userData.renderFrame = (windowGroup.userData.renderFrame || 0) + 1;
 }
@@ -1304,13 +1310,18 @@ export async function startXrScene(session) {
   sceneState.active = true;
   sceneState.error = '';
   sceneState.frameCount = 0;
+  let previousPhysicsTime = performance.now();
 
   renderer.setAnimationLoop((time, frame) => {
     const state = window.controlState || {};
+    const now = typeof time === 'number' ? time : performance.now();
+    const deltaSeconds = Math.min(Math.max((now - previousPhysicsTime) / 1000, 0), 0.05);
+    previousPhysicsTime = now;
     if (cockpitAnchorState.pendingRecenter) {
       recenterCockpitAnchor(controls.cockpitAnchor, renderer.xr.getCamera(camera), time);
     }
     updateXrInputAdapter({ frame, referenceSpace, session, state });
+    integrateFlightState(state, deltaSeconds);
     updateCockpitVisuals(controls, state);
     renderWorldWindow(renderer, controls.worldWindow);
     sceneState.frameCount += 1;
