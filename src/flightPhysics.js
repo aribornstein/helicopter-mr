@@ -72,14 +72,26 @@ export function integrateFlightState(state, deltaSeconds) {
     aircraft.forwardSpeed *= 0.985;
     aircraft.lateralSpeed *= 0.985;
   }
-  aircraft.altitude = clamp(aircraft.altitude, 1.2, 120);
+  const maxAltitude = profileValue(profile, 'maxAltitude', 120);
+  aircraft.altitude = clamp(aircraft.altitude, 1.2, maxAltitude);
+  if (aircraft.altitude >= maxAltitude && aircraft.verticalSpeed > 0) {
+    aircraft.verticalSpeed = 0;
+  }
 
   const pitchRad = degreesToRadians(aircraft.pitch);
   const rollRad = degreesToRadians(aircraft.roll);
   const forwardAccel = -Math.sin(pitchRad) * profileValue(profile, 'forwardAccelPower', 18) - aircraft.forwardSpeed * profileValue(profile, 'forwardDrag', 0.08);
   const lateralAccel = Math.sin(rollRad) * profileValue(profile, 'lateralAccelPower', 11) - aircraft.lateralSpeed * profileValue(profile, 'lateralDrag', 0.5);
-  aircraft.forwardSpeed = clamp(aircraft.forwardSpeed + forwardAccel * dt, -35, 95);
-  aircraft.lateralSpeed = clamp(aircraft.lateralSpeed + lateralAccel * dt, -28, 28);
+  aircraft.forwardSpeed = clamp(
+    aircraft.forwardSpeed + forwardAccel * dt,
+    -profileValue(profile, 'maxReverseSpeed', 35),
+    profileValue(profile, 'maxForwardSpeed', 95)
+  );
+  aircraft.lateralSpeed = clamp(
+    aircraft.lateralSpeed + lateralAccel * dt,
+    -profileValue(profile, 'maxLateralSpeed', 28),
+    profileValue(profile, 'maxLateralSpeed', 28)
+  );
   aircraft.airspeed = Math.sqrt(
     aircraft.forwardSpeed * aircraft.forwardSpeed +
     aircraft.lateralSpeed * aircraft.lateralSpeed

@@ -238,6 +238,10 @@ export function updateXrInputAdapter({ frame, referenceSpace, session, state }) 
     const wasSelecting = hand.selecting;
     hand.selecting = fallbackSelecting(inputSource, gamepad.buttons) || (sampleHoldActive && hand.selecting);
     hand.primaryJustPressed = hand.selecting && !wasSelecting;
+    if (hand.primaryJustPressed || (wasSelecting && !hand.selecting)) {
+      collectiveAnchors.delete(inputSource);
+      cyclicAnchors.delete(inputSource);
+    }
 
     if (inputSource.handedness === 'right') {
       hand.grabbedControl = hand.selecting ? 'cyclic' : '';

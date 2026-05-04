@@ -21,12 +21,31 @@ const sceneState = {
   worldWindowVisible: true,
   worldWindow: {
     dynamic: false,
+    renderTarget: false,
+    renderFrame: 0,
     horizonOffset: 0,
     sceneScroll: 0,
+    groundShift: [0, 0],
+    rollDegrees: 0,
+    cameraPosition: [0, 2, 0],
+    cameraRotation: [0, 0, 0],
+  },
+  layout: {
+    gaugeStrip: [0, 0.72, -0.28],
+    worldWindow: [0, 0.38, -0.34],
+    cyclicGrab: [0.25, 0.15, 0.16],
+    collectiveGrab: [-0.2, -0.06, 0.12],
+    leftPedal: [-0.16, -0.3, 0.08],
+    rightPedal: [0.16, -0.3, 0.08],
   },
   grabState: {
     cyclic: 'idle',
     collective: 'idle',
+  },
+  pedalState: {
+    yaw: 0,
+    activePedal: '',
+    source: '',
   },
   inputModels: {
     left: { visible: false, selecting: false, role: 'collective' },
@@ -77,6 +96,38 @@ function makePanel(width, height, color) {
   const geometry = new THREE.BoxGeometry(width, height, 0.04);
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.1 });
   return new THREE.Mesh(geometry, material);
+}
+
+function makePedalTarget(side) {
+  const group = new THREE.Group();
+  const pedalColor = side === 'left' ? 0x2f6f86 : 0x7a5f2b;
+  const pedal = makePanel(0.2, 0.065, pedalColor);
+  pedal.rotation.x = -0.35;
+  pedal.userData.baseColor = pedalColor;
+  pedal.userData.activeColor = side === 'left' ? 0x6ee7ff : 0xffd36e;
+  group.add(pedal);
+
+  const pad = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.11, 0.13),
+    new THREE.MeshBasicMaterial({ color: pedal.userData.activeColor, transparent: true, opacity: 0.18 })
+  );
+  pad.position.set(0, 0.012, 0.01);
+  pad.userData.pedalSide = side;
+  pad.userData.yaw = side === 'left' ? -1 : 1;
+  pad.userData.baseOpacity = 0.18;
+  pad.userData.activeOpacity = 0.46;
+  group.add(pad);
+
+  const label = makeTextSprite(side === 'left' ? 'L PEDAL' : 'R PEDAL', 180, 60, { fontSize: 24 });
+  label.scale.set(0.16, 0.052, 1);
+  label.position.set(0, 0.065, 0.035);
+  group.add(label);
+
+  group.userData.pedal = pedal;
+  group.userData.pad = pad;
+  group.userData.side = side;
+  group.userData.yaw = side === 'left' ? -1 : 1;
+  return group;
 }
 
 function makeGauge(color) {
@@ -188,7 +239,8 @@ function makeXrGauge(label, color) {
 
 function makeGaugeStrip() {
   const group = new THREE.Group();
-  group.position.set(0, 0.62, -0.08);
+  group.position.set(0, 0.72, -0.28);
+  group.scale.set(0.88, 0.88, 0.88);
   const panel = new THREE.Mesh(
     new THREE.BoxGeometry(1.14, 0.31, 0.026),
     new THREE.MeshStandardMaterial({ color: 0x101820, roughness: 0.72, metalness: 0.08 })
@@ -329,7 +381,8 @@ function makeHandModel(handedness) {
 
 function makeWorldWindow() {
   const group = new THREE.Group();
-  group.position.set(0, 0.34, -0.16);
+  group.position.set(0, 0.38, -0.34);
+  group.scale.set(0.88, 0.88, 0.88);
 
   const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x17212a, roughness: 0.7, metalness: 0.1 });
   const topFrame = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.035, 0.035), frameMaterial);
@@ -342,57 +395,17 @@ function makeWorldWindow() {
   rightFrame.position.x = 0.5;
   group.add(topFrame, bottomFrame, leftFrame, rightFrame);
 
-  const glass = new THREE.Mesh(
+  const renderTarget = new THREE.WebGLRenderTarget(768, 384, {
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+  renderTarget.texture.colorSpace = THREE.SRGBColorSpace;
+  const worldView = new THREE.Mesh(
     new THREE.PlaneGeometry(0.92, 0.34),
-    new THREE.MeshBasicMaterial({ color: 0x79c7ec, transparent: true, opacity: 0.68 })
+    new THREE.MeshBasicMaterial({ map: renderTarget.texture })
   );
-  glass.position.z = -0.021;
-  group.add(glass);
-
-  const horizon = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.015, 0.01),
-    new THREE.MeshBasicMaterial({ color: 0x263d2f })
-  );
-  horizon.position.set(0, -0.03, -0.032);
-  group.add(horizon);
-
-  const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xd6f4ff, transparent: true, opacity: 0.42 });
-  const clouds = [-0.34, -0.08, 0.24].map((x, index) => {
-    const cloud = new THREE.Mesh(new THREE.BoxGeometry(0.12 + index * 0.03, 0.018, 0.01), cloudMaterial.clone());
-    cloud.position.set(x, 0.09 + index * 0.035, -0.039);
-    group.add(cloud);
-    cloud.userData.baseX = x;
-    cloud.userData.baseY = cloud.position.y;
-    return cloud;
-  });
-
-  const runway = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.035, 0.01),
-    new THREE.MeshBasicMaterial({ color: 0x31383f })
-  );
-  runway.position.set(0, -0.12, -0.034);
-  group.add(runway);
-
-  const runwayLine = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.005, 0.011),
-    new THREE.MeshBasicMaterial({ color: 0xf3f1dc })
-  );
-  runwayLine.position.set(0, -0.12, -0.041);
-  group.add(runwayLine);
-
-  const buildingColors = [0x7f6f52, 0x657786, 0x5d7b70, 0x665470];
-  const buildings = [];
-  buildingColors.forEach((color, index) => {
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(0.07, 0.05 + index * 0.018, 0.01),
-      new THREE.MeshBasicMaterial({ color })
-    );
-    building.position.set(-0.28 + index * 0.18, -0.005 + index * 0.008, -0.04);
-    group.add(building);
-    building.userData.baseX = building.position.x;
-    building.userData.baseY = building.position.y;
-    buildings.push(building);
-  });
+  worldView.position.z = -0.023;
+  group.add(worldView);
 
   const labelBacking = new THREE.Mesh(
     new THREE.BoxGeometry(0.38, 0.035, 0.012),
@@ -401,14 +414,130 @@ function makeWorldWindow() {
   labelBacking.position.set(0, 0.175, -0.02);
   group.add(labelBacking);
 
-  group.userData.horizon = horizon;
-  group.userData.runway = runway;
-  group.userData.runwayLine = runwayLine;
-  group.userData.buildings = buildings;
-  group.userData.clouds = clouds;
+  const world = makeOutsideWorldScene();
+  group.userData.renderTarget = renderTarget;
+  group.userData.worldScene = world.scene;
+  group.userData.worldCamera = world.camera;
+  group.userData.hoverMarker = world.hoverMarker;
+  group.userData.windsockPivot = world.windsockPivot;
+  group.userData.windsock = world.windsock;
   group.userData.dynamic = true;
+  group.userData.renderTargetActive = true;
+  group.userData.renderFrame = 0;
 
   return group;
+}
+
+function makeOutsideWorldScene() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8ed8f3);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x4f6f48, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(80, 160, 70);
+  scene.add(sun);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(2200, 2200),
+    new THREE.MeshLambertMaterial({ color: 0x2d6d35 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  const grid = new THREE.GridHelper(900, 36, 0x426246, 0x426246);
+  grid.position.y = 0.02;
+  scene.add(grid);
+
+  const runway = new THREE.Mesh(
+    new THREE.PlaneGeometry(28, 160),
+    new THREE.MeshLambertMaterial({ color: 0x3d4248 })
+  );
+  runway.rotation.x = -Math.PI / 2;
+  runway.position.set(0, 0.04, -55);
+  scene.add(runway);
+  for (let index = 0; index < 8; index += 1) {
+    const stripe = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 10),
+      new THREE.MeshBasicMaterial({ color: 0xf5f1d8, side: THREE.DoubleSide })
+    );
+    stripe.rotation.x = -Math.PI / 2;
+    stripe.position.set(0, 0.06, -115 + index * 20);
+    scene.add(stripe);
+  }
+
+  const pad = new THREE.Mesh(
+    new THREE.CircleGeometry(18, 48),
+    new THREE.MeshLambertMaterial({ color: 0x575d64 })
+  );
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(0, 0.07, 0);
+  scene.add(pad);
+  const padRing = new THREE.Mesh(
+    new THREE.RingGeometry(11, 12.4, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+  );
+  padRing.rotation.x = -Math.PI / 2;
+  padRing.position.set(0, 0.09, 0);
+  scene.add(padRing);
+
+  const buildingData = [
+    [-90, -110, 18, 36, 18, 0x8a7560],
+    [-55, -170, 22, 48, 20, 0x607989],
+    [62, -130, 20, 42, 24, 0x6f8673],
+    [110, -220, 28, 58, 22, 0x756078],
+    [-130, 70, 20, 32, 18, 0x7b7f6a],
+    [95, 90, 24, 46, 18, 0x5f7882],
+    [160, -30, 18, 34, 22, 0x6d765b],
+  ];
+  buildingData.forEach(([x, z, width, height, depth, color]) => {
+    const building = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, depth),
+      new THREE.MeshLambertMaterial({ color })
+    );
+    building.position.set(x, height / 2, z);
+    scene.add(building);
+  });
+
+  const hoverMarker = new THREE.Group();
+  const hoverRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.3, 2.7, 36),
+    new THREE.MeshBasicMaterial({ color: 0x44ddff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+  );
+  hoverRing.rotation.x = -Math.PI / 2;
+  hoverMarker.add(hoverRing);
+  const hoverPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 5, 8),
+    new THREE.MeshBasicMaterial({ color: 0x44ddff, transparent: true, opacity: 0.5 })
+  );
+  hoverPost.position.y = 2.5;
+  hoverMarker.add(hoverPost);
+  hoverMarker.position.set(0, 5, 0);
+  scene.add(hoverMarker);
+
+  const windsockGroup = new THREE.Group();
+  windsockGroup.position.set(35, 0, -10);
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 8, 8),
+    new THREE.MeshLambertMaterial({ color: 0x8a8a8a })
+  );
+  pole.position.y = 4;
+  windsockGroup.add(pole);
+  const windsockPivot = new THREE.Group();
+  windsockPivot.position.y = 8;
+  const windsock = new THREE.Mesh(
+    new THREE.ConeGeometry(0.6, 3, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xff7733, side: THREE.DoubleSide })
+  );
+  windsock.rotation.x = Math.PI / 2;
+  windsock.position.z = -1.5;
+  windsockPivot.add(windsock);
+  windsockGroup.add(windsockPivot);
+  scene.add(windsockGroup);
+
+  const camera = new THREE.PerspectiveCamera(62, 2, 0.1, 1200);
+  camera.rotation.order = 'YXZ';
+  camera.position.set(0, 2, 10);
+
+  return { scene, camera, hoverMarker, windsockPivot, windsock };
 }
 
 function applyCockpitAnchorPreset(anchor, presetName = cockpitAnchorState.preset) {
@@ -501,6 +630,7 @@ function buildCockpitScene() {
 
   const dash = makePanel(1.15, 0.32, 0x18232c);
   dash.position.set(0, 0.15, 0);
+  dash.visible = false;
   cockpit.add(dash);
 
   const gaugeStrip = makeGaugeStrip();
@@ -516,31 +646,31 @@ function buildCockpitScene() {
     new THREE.CylinderGeometry(0.055, 0.07, 0.04, 20),
     new THREE.MeshStandardMaterial({ color: 0x2d3944 })
   );
-  cyclicBase.position.set(0.25, -0.12, -0.12);
+  cyclicBase.position.set(0.25, -0.18, 0.16);
   cockpit.add(cyclicBase);
 
   const cyclic = new THREE.Mesh(
     new THREE.CylinderGeometry(0.012, 0.018, 0.32, 14),
     new THREE.MeshStandardMaterial({ color: 0x9faab5 })
   );
-  cyclic.position.set(0.25, 0.04, -0.12);
+  cyclic.position.set(0.25, -0.02, 0.16);
   cyclic.rotation.order = 'YXZ';
   cockpit.add(cyclic);
 
   const cyclicGrab = makeGrabAffordance(0x6ee7ff);
-  cyclicGrab.position.set(0.25, 0.21, -0.12);
+  cyclicGrab.position.set(0.25, 0.15, 0.16);
   cockpit.add(cyclicGrab);
 
   const collective = new THREE.Mesh(
     new THREE.BoxGeometry(0.32, 0.035, 0.035),
     new THREE.MeshStandardMaterial({ color: 0x8795a1 })
   );
-  collective.position.set(-0.35, -0.03, -0.08);
+  collective.position.set(-0.35, -0.08, 0.12);
   collective.rotation.z = 0.15;
   cockpit.add(collective);
 
   const collectiveGrab = makeGrabAffordance(0xffd36e);
-  collectiveGrab.position.set(-0.2, -0.01, -0.08);
+  collectiveGrab.position.set(-0.2, -0.06, 0.12);
   collectiveGrab.scale.set(0.8, 0.8, 0.8);
   cockpit.add(collectiveGrab);
 
@@ -548,29 +678,32 @@ function buildCockpitScene() {
     new THREE.CylinderGeometry(0.035, 0.035, 0.11, 18),
     new THREE.MeshStandardMaterial({ color: 0x4fb878 })
   );
-  throttle.position.set(-0.52, -0.01, -0.08);
+  throttle.position.set(-0.52, -0.06, 0.12);
   throttle.rotation.z = Math.PI / 2;
   cockpit.add(throttle);
 
   const pedalBar = new THREE.Group();
-  pedalBar.position.set(0, -0.25, -0.2);
+  pedalBar.position.set(0, -0.3, 0.08);
   cockpit.add(pedalBar);
-  const leftPedal = makePanel(0.16, 0.04, 0x344653);
+  const leftPedal = makePedalTarget('left');
   leftPedal.position.x = -0.16;
-  const rightPedal = makePanel(0.16, 0.04, 0x344653);
+  const rightPedal = makePedalTarget('right');
   rightPedal.position.x = 0.16;
   pedalBar.add(leftPedal, rightPedal);
 
   const rpmGauge = makeGauge(0x86dc9c);
   rpmGauge.position.set(-0.32, 0.16, -0.04);
+  rpmGauge.visible = false;
   cockpit.add(rpmGauge);
 
   const attitudeGauge = makeGauge(0x85b7ff);
   attitudeGauge.position.set(0, 0.16, -0.04);
+  attitudeGauge.visible = false;
   cockpit.add(attitudeGauge);
 
   const headingGauge = makeGauge(0xffc35a);
   headingGauge.position.set(0.32, 0.16, -0.04);
+  headingGauge.visible = false;
   cockpit.add(headingGauge);
 
   const hoverMarker = new THREE.Mesh(
@@ -591,6 +724,7 @@ function buildCockpitScene() {
       throttle,
       leftPedal,
       rightPedal,
+      pedalTargets: [leftPedal.userData.pad, rightPedal.userData.pad],
       rpmNeedle: rpmGauge.userData.needle,
       attitudeNeedle: attitudeGauge.userData.needle,
       headingNeedle: headingGauge.userData.needle,
@@ -606,6 +740,9 @@ function buildCockpitScene() {
 }
 
 function updateCockpitVisuals(controls, state) {
+  const input = window.xrInputState || {};
+  guardMissionPanelControls(controls.missionPanel, state, input);
+  processPedalInteraction(controls, state, input);
   const aircraft = state.aircraft || {};
   const cyclicX = clamp(state.cyclicX || 0, -1, 1);
   const cyclicY = clamp(state.cyclicY || 0, -1, 1);
@@ -621,13 +758,13 @@ function updateCockpitVisuals(controls, state) {
   controls.cyclic.rotation.x = cyclicY * 0.45;
   controls.cyclic.rotation.z = -cyclicX * 0.45;
   controls.cyclicGrab.position.x = 0.25 + cyclicX * 0.065;
-  controls.cyclicGrab.position.y = 0.21 - cyclicY * 0.06;
+  controls.cyclicGrab.position.y = 0.15 - cyclicY * 0.06;
   controls.collective.rotation.z = -0.35 + (collective / 100) * 0.7;
   controls.collectiveGrab.position.y = -0.11 + (collective / 100) * 0.18;
   controls.throttle.rotation.x = (throttle / 100) * Math.PI * 2;
   controls.throttle.material.color.set(state.governorOn ? 0x4fb878 : 0xffc35a);
-  controls.leftPedal.position.z = yaw < 0 ? -0.05 : 0;
-  controls.rightPedal.position.z = yaw > 0 ? -0.05 : 0;
+  updatePedalVisual(controls.leftPedal, yaw < 0);
+  updatePedalVisual(controls.rightPedal, yaw > 0);
   controls.rpmNeedle.rotation.z = THREE.MathUtils.degToRad(clamp((rotorRpm - 90) * 8, -70, 70));
   controls.attitudeNeedle.rotation.z = THREE.MathUtils.degToRad(clamp(aircraft.roll || 0, -45, 45));
   controls.headingNeedle.rotation.z = THREE.MathUtils.degToRad(heading);
@@ -651,10 +788,9 @@ function updateCockpitVisuals(controls, state) {
   controls.hoverMarker.visible = state.activeMissionId === 'mission-4' || state.activeMissionId === 'mission-5';
   controls.worldWindow.rotation.x = THREE.MathUtils.degToRad(clamp((aircraft.pitch || 0) * -0.18, -4, 4));
   controls.worldWindow.rotation.z = THREE.MathUtils.degToRad(clamp((aircraft.roll || 0) * -0.12, -3, 3));
-  updateWorldWindowScene(controls.worldWindow, aircraft);
+  updateWorldWindowScene(controls.worldWindow, aircraft, state);
   syncCockpitAnchorState(controls.cockpitAnchor);
 
-  const input = window.xrInputState || {};
   updateHandModel(controls.leftHandModel, input.left, 'left');
   updateHandModel(controls.rightHandModel, input.right, 'right');
   updateMissionPanel(controls.missionPanel);
@@ -668,6 +804,7 @@ function updateCockpitVisuals(controls, state) {
     cyclicX,
     cyclicY,
     collective,
+    yaw,
     throttle,
     governorOn: state.governorOn !== false,
     rotorRpm,
@@ -685,13 +822,28 @@ function updateCockpitVisuals(controls, state) {
   sceneState.worldWindowVisible = controls.worldWindow.visible;
   sceneState.worldWindow = {
     dynamic: !!controls.worldWindow.userData.dynamic,
+    renderTarget: !!controls.worldWindow.userData.renderTargetActive,
+    renderFrame: controls.worldWindow.userData.renderFrame || 0,
     horizonOffset: Number((controls.worldWindow.userData.horizonOffset || 0).toFixed(3)),
     sceneScroll: Number((controls.worldWindow.userData.sceneScroll || 0).toFixed(3)),
+    groundShift: controls.worldWindow.userData.groundShift || [0, 0],
+    rollDegrees: Number((controls.worldWindow.userData.rollDegrees || 0).toFixed(1)),
+    cameraPosition: controls.worldWindow.userData.cameraPosition || [0, 2, 0],
+    cameraRotation: controls.worldWindow.userData.cameraRotation || [0, 0, 0],
+  };
+  sceneState.layout = {
+    gaugeStrip: vectorToRoundedArray(controls.gaugeStrip.position),
+    worldWindow: vectorToRoundedArray(controls.worldWindow.position),
+    cyclicGrab: vectorToRoundedArray(controls.cyclicGrab.position),
+    collectiveGrab: vectorToRoundedArray(controls.collectiveGrab.position),
+    leftPedal: vectorToRoundedArray(controls.leftPedal.position),
+    rightPedal: vectorToRoundedArray(controls.rightPedal.position),
   };
   sceneState.grabState = {
     cyclic: cyclicGrabbed ? 'grabbed' : input.right && input.right.connected ? 'ready' : 'idle',
     collective: collectiveGrabbed ? 'grabbed' : input.left && input.left.connected ? 'ready' : 'idle',
   };
+  sceneState.pedalState = controls.pedalInteraction || { yaw: state.yaw || 0, activePedal: '', source: '' };
   sceneState.inputModels = {
     left: modelState(input.left, 'collective'),
     right: modelState(input.right, 'cyclic'),
@@ -707,6 +859,41 @@ function updateCockpitVisuals(controls, state) {
     lastAction: controls.missionPanel.userData.lastAction || '',
   };
   sceneState.headsetUi = sceneState.missionPanel;
+}
+
+function guardMissionPanelControls(group, state, input) {
+  if (!group || !state) {
+    return;
+  }
+  const hands = [input.left, input.right].filter((hand) => hand && hand.connected);
+  const panelHand = hands.find((hand) => nearestMissionPanelTarget(displayHandPosition(hand), group.userData.targets));
+  if (!panelHand) {
+    group.userData.controlSnapshot = null;
+    return;
+  }
+  if (performance.now() < (group.userData.forceNeutralControlsUntil || 0)) {
+    restoreMissionPanelControlSnapshot(group, state, { cyclicX: 0, cyclicY: 0, collective: 50, yaw: 0 });
+    return;
+  }
+  if (!panelHand.selecting) {
+    group.userData.controlSnapshot = {
+      cyclicX: clamp(state.cyclicX || 0, -1, 1),
+      cyclicY: clamp(state.cyclicY || 0, -1, 1),
+      collective: clamp(typeof state.collective === 'number' ? state.collective : 50, 0, 100),
+      yaw: clamp(state.yaw || 0, -1, 1),
+    };
+    return;
+  }
+  const snapshot = group.userData.controlSnapshot || { cyclicX: 0, cyclicY: 0, collective: 50, yaw: 0 };
+  restoreMissionPanelControlSnapshot(group, state, snapshot);
+}
+
+function restoreMissionPanelControlSnapshot(group, state, snapshot) {
+  group.userData.controlSnapshot = snapshot;
+  state.cyclicX = snapshot.cyclicX;
+  state.cyclicY = snapshot.cyclicY;
+  state.collective = snapshot.collective;
+  state.yaw = snapshot.yaw;
 }
 
 function updateMissionPanel(group) {
@@ -746,12 +933,160 @@ function processMissionPanelSelection(group, input) {
     const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion).normalize();
     xrUiRaycaster.set(origin, direction);
     const hits = xrUiRaycaster.intersectObjects(group.userData.targets, false);
-    const hit = hits.find((item) => !item.object.userData.locked);
-    if (!hit) {
+    const rayHit = hits.find((item) => !item.object.userData.locked);
+    const proximityHit = nearestMissionPanelTarget(origin, group.userData.targets);
+    const target = rayHit ? rayHit.object : proximityHit;
+    if (!target || target.userData.locked) {
       return;
     }
-    runMissionPanelAction(group, hit.object.userData);
+    hand.grabbedControl = 'mission-panel';
+    runMissionPanelAction(group, target.userData);
   });
+}
+
+function nearestMissionPanelTarget(origin, targets) {
+  const targetPosition = new THREE.Vector3();
+  let nearest = null;
+  let nearestScore = Infinity;
+  targets.forEach((target) => {
+    if (target.userData.locked) {
+      return;
+    }
+    target.getWorldPosition(targetPosition);
+    const lateral = Math.abs(origin.x - targetPosition.x);
+    const vertical = Math.abs(origin.y - targetPosition.y);
+    const depth = Math.abs(origin.z - targetPosition.z);
+    if (lateral > 0.09 || vertical > 0.07 || depth > 0.16) {
+      return;
+    }
+    const score = lateral + vertical + depth * 0.5;
+    if (score < nearestScore) {
+      nearest = target;
+      nearestScore = score;
+    }
+  });
+  return nearest;
+}
+
+function processPedalInteraction(controls, state, input) {
+  if (!controls || !controls.pedalTargets || !state) {
+    return;
+  }
+  const hands = [input.left, input.right].filter((hand) => hand && hand.connected && hand.selecting);
+  let activeTarget = null;
+  let activeSource = '';
+  for (const hand of hands) {
+    activeTarget = findPedalTargetForHand(hand, controls.pedalTargets);
+    if (activeTarget) {
+      activeSource = hand.handedness || '';
+      break;
+    }
+  }
+
+  const previous = controls.pedalInteraction || { yaw: 0, activePedal: '', source: '' };
+  if (activeTarget) {
+    const nextYaw = activeTarget.userData.yaw;
+    const lastControls = controls.lastFlightControls || previous.lastFlightControls || {
+      cyclicX: state.cyclicX || 0,
+      cyclicY: state.cyclicY || 0,
+      collective: typeof state.collective === 'number' ? state.collective : 50,
+    };
+    state.cyclicX = lastControls.cyclicX;
+    state.cyclicY = lastControls.cyclicY;
+    state.collective = lastControls.collective;
+    const activeHand = hands.find((hand) => hand.handedness === activeSource);
+    if (activeHand) {
+      activeHand.grabbedControl = `${activeTarget.userData.pedalSide}-pedal`;
+    }
+    controls.pedalInteraction = {
+      yaw: nextYaw,
+      activePedal: activeTarget.userData.pedalSide,
+      source: activeSource,
+      lastFlightControls: lastControls,
+    };
+    if (state.yaw !== nextYaw) {
+      state.yaw = nextYaw;
+      dispatchXrControlStateUpdated();
+    }
+    return;
+  }
+
+  if (!hands.length) {
+    controls.lastFlightControls = {
+      cyclicX: state.cyclicX || 0,
+      cyclicY: state.cyclicY || 0,
+      collective: typeof state.collective === 'number' ? state.collective : 50,
+    };
+  }
+  controls.pedalInteraction = {
+    yaw: 0,
+    activePedal: '',
+    source: '',
+    lastFlightControls: controls.lastFlightControls,
+  };
+  if (previous.yaw && state.yaw === previous.yaw) {
+    state.yaw = 0;
+    dispatchXrControlStateUpdated();
+  }
+}
+
+function findPedalTargetForHand(hand, targets) {
+  const origin = displayHandPosition(hand);
+  const proximityHit = nearestPedalTarget(origin, targets);
+  if (proximityHit) {
+    return proximityHit;
+  }
+
+  const quaternion = new THREE.Quaternion(
+    hand.orientation && typeof hand.orientation.x === 'number' ? hand.orientation.x : 0,
+    hand.orientation && typeof hand.orientation.y === 'number' ? hand.orientation.y : 0,
+    hand.orientation && typeof hand.orientation.z === 'number' ? hand.orientation.z : 0,
+    hand.orientation && typeof hand.orientation.w === 'number' ? hand.orientation.w : 1
+  );
+  const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion).normalize();
+  xrUiRaycaster.set(origin, direction);
+  const hits = xrUiRaycaster.intersectObjects(targets, false);
+  return hits.length ? hits[0].object : null;
+}
+
+function nearestPedalTarget(origin, targets) {
+  const targetPosition = new THREE.Vector3();
+  let nearest = null;
+  let nearestScore = Infinity;
+  targets.forEach((target) => {
+    target.getWorldPosition(targetPosition);
+    const lateral = Math.abs(origin.x - targetPosition.x);
+    const vertical = Math.abs(origin.y - targetPosition.y);
+    const depth = Math.abs(origin.z - targetPosition.z);
+    if (lateral > 0.18 || vertical > 0.16 || depth > 0.2) {
+      return;
+    }
+    const score = lateral + vertical * 0.65 + depth;
+    if (score < nearestScore) {
+      nearest = target;
+      nearestScore = score;
+    }
+  });
+  return nearest;
+}
+
+function updatePedalVisual(group, active) {
+  if (!group) {
+    return;
+  }
+  const pedal = group.userData.pedal;
+  const pad = group.userData.pad;
+  group.position.z = active ? -0.055 : 0;
+  if (pedal && pedal.material) {
+    pedal.material.color.set(active ? pedal.userData.activeColor : pedal.userData.baseColor);
+  }
+  if (pad && pad.material) {
+    pad.material.opacity = active ? pad.userData.activeOpacity : pad.userData.baseOpacity;
+  }
+}
+
+function dispatchXrControlStateUpdated() {
+  window.dispatchEvent(new CustomEvent('xr-control-state-updated', { detail: window.controlState }));
 }
 
 function runMissionPanelAction(group, action) {
@@ -759,14 +1094,20 @@ function runMissionPanelAction(group, action) {
   if (action.action === 'mission' && typeof ui.selectMission === 'function') {
     ui.selectMission(action.missionId);
     group.userData.lastAction = action.missionId;
+    group.userData.controlSnapshot = null;
+    group.userData.forceNeutralControlsUntil = performance.now() + 900;
   }
   if (action.action === 'restart' && typeof ui.restart === 'function') {
     ui.restart();
     group.userData.lastAction = 'restart';
+    group.userData.controlSnapshot = null;
+    group.userData.forceNeutralControlsUntil = performance.now() + 900;
   }
   if (action.action === 'next' && typeof ui.nextStep === 'function') {
     ui.nextStep();
     group.userData.lastAction = 'next';
+    group.userData.controlSnapshot = null;
+    group.userData.forceNeutralControlsUntil = performance.now() + 900;
   }
 }
 
@@ -823,6 +1164,10 @@ function normalizedBar(value, min, max) {
   return clamp((value - min) / (max - min), 0, 1);
 }
 
+function vectorToRoundedArray(vector) {
+  return vector.toArray().map((value) => Number(value.toFixed(3)));
+}
+
 function updateXrGaugeStrip(strip, values, bars) {
   if (!strip || !strip.userData.gauges) {
     return;
@@ -835,55 +1180,69 @@ function updateXrGaugeStrip(strip, values, bars) {
   });
 }
 
-function updateWorldWindowScene(windowGroup, aircraft) {
+function updateWorldWindowScene(windowGroup, aircraft, state = {}) {
   if (!windowGroup || !windowGroup.userData.dynamic) {
     return;
   }
   const pitch = aircraft.pitch || 0;
   const roll = aircraft.roll || 0;
   const heading = normalizeHeadingValue(aircraft.heading || 0);
-  const airspeed = Math.max(aircraft.airspeed || 0, 0);
-  const frameDrift = sceneState.frameCount * (0.0007 + airspeed * 0.00008);
-  const sceneScroll = (heading / 360) * 0.72 + frameDrift + (aircraft.z || 0) * 0.012;
-  const horizonOffset = clamp(-pitch * 0.006, -0.075, 0.075);
-  windowGroup.userData.horizonOffset = horizonOffset;
-  windowGroup.userData.sceneScroll = sceneScroll;
+  const worldCamera = windowGroup.userData.worldCamera;
+  if (!worldCamera) {
+    return;
+  }
+  worldCamera.rotation.x = THREE.MathUtils.degToRad(pitch);
+  worldCamera.rotation.z = -THREE.MathUtils.degToRad(roll);
+  worldCamera.rotation.y = THREE.MathUtils.degToRad(heading);
+  worldCamera.position.set(aircraft.x || 0, Math.max(aircraft.altitude || 2, 1.2), aircraft.z || 0);
 
-  const horizon = windowGroup.userData.horizon;
-  if (horizon) {
-    horizon.position.y = -0.03 + horizonOffset;
-    horizon.rotation.z = THREE.MathUtils.degToRad(clamp(-roll * 0.24, -8, 8));
+  const windX = typeof state.windX === 'number' ? state.windX : 0;
+  const windZ = typeof state.windZ === 'number' ? state.windZ : 0;
+  const windMagnitude = Math.sqrt(windX * windX + windZ * windZ);
+  const windsockPivot = windowGroup.userData.windsockPivot;
+  const windsock = windowGroup.userData.windsock;
+  if (windsockPivot && windsock) {
+    if (windMagnitude > 0.001) {
+      windsockPivot.rotation.y = Math.atan2(windX, windZ);
+      windsockPivot.scale.set(1, 1, clamp(0.5 + windMagnitude * 1.6, 0.5, 2.5));
+      windsock.material.opacity = 1;
+      windsock.material.transparent = false;
+    } else {
+      windsockPivot.scale.set(0.5, 0.5, 0.5);
+      windsock.material.opacity = 0.4;
+      windsock.material.transparent = true;
+    }
   }
 
-  const runway = windowGroup.userData.runway;
-  const runwayLine = windowGroup.userData.runwayLine;
-  const runwayX = wrapSceneOffset(sceneScroll * 0.7, 0.5) * 0.18;
-  [runway, runwayLine].forEach((mesh) => {
-    if (!mesh) {
-      return;
-    }
-    mesh.position.x = runwayX;
-    mesh.position.y = -0.12 + horizonOffset * 0.35;
-    mesh.rotation.z = THREE.MathUtils.degToRad(clamp(-roll * 0.35, -10, 10));
-    mesh.scale.x = 1 + clamp(airspeed / 55, 0, 0.35);
-  });
+  const hoverMarker = windowGroup.userData.hoverMarker;
+  if (hoverMarker) {
+    hoverMarker.visible = state.activeMissionId === 'mission-4' || state.activeMissionId === 'mission-5';
+  }
 
-  (windowGroup.userData.buildings || []).forEach((building, index) => {
-    const wrapped = wrapSceneOffset(building.userData.baseX - sceneScroll * (0.18 + index * 0.018), 0.48);
-    building.position.x = wrapped;
-    building.position.y = building.userData.baseY + horizonOffset * 0.28;
-  });
-
-  (windowGroup.userData.clouds || []).forEach((cloud, index) => {
-    const wrapped = wrapSceneOffset(cloud.userData.baseX - sceneScroll * (0.08 + index * 0.015), 0.5);
-    cloud.position.x = wrapped;
-    cloud.position.y = cloud.userData.baseY + horizonOffset * 0.18;
-  });
+  windowGroup.userData.horizonOffset = Number((aircraft.altitude || 0).toFixed(3));
+  windowGroup.userData.sceneScroll = Number((aircraft.z || 0).toFixed(3));
+  windowGroup.userData.groundShift = [Number((aircraft.x || 0).toFixed(3)), Number((aircraft.z || 0).toFixed(3))];
+  windowGroup.userData.rollDegrees = -roll;
+  windowGroup.userData.cameraPosition = vectorToRoundedArray(worldCamera.position);
+  windowGroup.userData.cameraRotation = [pitch, heading, -roll].map((value) => Number(value.toFixed(2)));
 }
 
-function wrapSceneOffset(value, halfWidth) {
-  const width = halfWidth * 2;
-  return ((((value + halfWidth) % width) + width) % width) - halfWidth;
+function renderWorldWindow(renderer, windowGroup) {
+  const renderTarget = windowGroup && windowGroup.userData.renderTarget;
+  const worldScene = windowGroup && windowGroup.userData.worldScene;
+  const worldCamera = windowGroup && windowGroup.userData.worldCamera;
+  if (!renderTarget || !worldScene || !worldCamera) {
+    return;
+  }
+  const previousXrEnabled = renderer.xr.enabled;
+  const previousRenderTarget = renderer.getRenderTarget();
+  renderer.xr.enabled = false;
+  renderer.setRenderTarget(renderTarget);
+  renderer.clear(true, true, true);
+  renderer.render(worldScene, worldCamera);
+  renderer.setRenderTarget(previousRenderTarget);
+  renderer.xr.enabled = previousXrEnabled;
+  windowGroup.userData.renderFrame = (windowGroup.userData.renderFrame || 0) + 1;
 }
 
 function updateGrabAffordance(group, grabbed, connected) {
@@ -953,6 +1312,7 @@ export async function startXrScene(session) {
     }
     updateXrInputAdapter({ frame, referenceSpace, session, state });
     updateCockpitVisuals(controls, state);
+    renderWorldWindow(renderer, controls.worldWindow);
     sceneState.frameCount += 1;
     sceneState.lastRenderAt = time;
     sceneState.inputSourceCount = frame && frame.session ? frame.session.inputSources.length : session.inputSources.length;
@@ -963,6 +1323,9 @@ export async function startXrScene(session) {
     renderer.setAnimationLoop(null);
     detachInputAdapter();
     window.removeEventListener('resize', resize);
+    if (controls.worldWindow.userData.renderTarget) {
+      controls.worldWindow.userData.renderTarget.dispose();
+    }
     renderer.dispose();
     renderer.domElement.remove();
     sceneState.active = false;
