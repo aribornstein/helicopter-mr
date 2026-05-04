@@ -19,6 +19,11 @@ const sceneState = {
   gauges: {},
   mode: 'mixed-reality',
   worldWindowVisible: true,
+  worldWindow: {
+    dynamic: false,
+    horizonOffset: 0,
+    sceneScroll: 0,
+  },
   grabState: {
     cyclic: 'idle',
     collective: 'idle',
@@ -183,7 +188,7 @@ function makeXrGauge(label, color) {
 
 function makeGaugeStrip() {
   const group = new THREE.Group();
-  group.position.set(0, 0.15, 0.03);
+  group.position.set(0, 0.62, -0.08);
   const panel = new THREE.Mesh(
     new THREE.BoxGeometry(1.14, 0.31, 0.026),
     new THREE.MeshStandardMaterial({ color: 0x101820, roughness: 0.72, metalness: 0.08 })
@@ -339,7 +344,7 @@ function makeWorldWindow() {
 
   const glass = new THREE.Mesh(
     new THREE.PlaneGeometry(0.92, 0.34),
-    new THREE.MeshBasicMaterial({ color: 0x79c7ec, transparent: true, opacity: 0.86 })
+    new THREE.MeshBasicMaterial({ color: 0x79c7ec, transparent: true, opacity: 0.68 })
   );
   glass.position.z = -0.021;
   group.add(glass);
@@ -350,6 +355,16 @@ function makeWorldWindow() {
   );
   horizon.position.set(0, -0.03, -0.032);
   group.add(horizon);
+
+  const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xd6f4ff, transparent: true, opacity: 0.42 });
+  const clouds = [-0.34, -0.08, 0.24].map((x, index) => {
+    const cloud = new THREE.Mesh(new THREE.BoxGeometry(0.12 + index * 0.03, 0.018, 0.01), cloudMaterial.clone());
+    cloud.position.set(x, 0.09 + index * 0.035, -0.039);
+    group.add(cloud);
+    cloud.userData.baseX = x;
+    cloud.userData.baseY = cloud.position.y;
+    return cloud;
+  });
 
   const runway = new THREE.Mesh(
     new THREE.BoxGeometry(0.36, 0.035, 0.01),
@@ -366,6 +381,7 @@ function makeWorldWindow() {
   group.add(runwayLine);
 
   const buildingColors = [0x7f6f52, 0x657786, 0x5d7b70, 0x665470];
+  const buildings = [];
   buildingColors.forEach((color, index) => {
     const building = new THREE.Mesh(
       new THREE.BoxGeometry(0.07, 0.05 + index * 0.018, 0.01),
@@ -373,6 +389,9 @@ function makeWorldWindow() {
     );
     building.position.set(-0.28 + index * 0.18, -0.005 + index * 0.008, -0.04);
     group.add(building);
+    building.userData.baseX = building.position.x;
+    building.userData.baseY = building.position.y;
+    buildings.push(building);
   });
 
   const labelBacking = new THREE.Mesh(
@@ -381,6 +400,13 @@ function makeWorldWindow() {
   );
   labelBacking.position.set(0, 0.175, -0.02);
   group.add(labelBacking);
+
+  group.userData.horizon = horizon;
+  group.userData.runway = runway;
+  group.userData.runwayLine = runwayLine;
+  group.userData.buildings = buildings;
+  group.userData.clouds = clouds;
+  group.userData.dynamic = true;
 
   return group;
 }
@@ -625,6 +651,7 @@ function updateCockpitVisuals(controls, state) {
   controls.hoverMarker.visible = state.activeMissionId === 'mission-4' || state.activeMissionId === 'mission-5';
   controls.worldWindow.rotation.x = THREE.MathUtils.degToRad(clamp((aircraft.pitch || 0) * -0.18, -4, 4));
   controls.worldWindow.rotation.z = THREE.MathUtils.degToRad(clamp((aircraft.roll || 0) * -0.12, -3, 3));
+  updateWorldWindowScene(controls.worldWindow, aircraft);
   syncCockpitAnchorState(controls.cockpitAnchor);
 
   const input = window.xrInputState || {};
@@ -656,6 +683,11 @@ function updateCockpitVisuals(controls, state) {
   };
   sceneState.mode = 'mixed-reality';
   sceneState.worldWindowVisible = controls.worldWindow.visible;
+  sceneState.worldWindow = {
+    dynamic: !!controls.worldWindow.userData.dynamic,
+    horizonOffset: Number((controls.worldWindow.userData.horizonOffset || 0).toFixed(3)),
+    sceneScroll: Number((controls.worldWindow.userData.sceneScroll || 0).toFixed(3)),
+  };
   sceneState.grabState = {
     cyclic: cyclicGrabbed ? 'grabbed' : input.right && input.right.connected ? 'ready' : 'idle',
     collective: collectiveGrabbed ? 'grabbed' : input.left && input.left.connected ? 'ready' : 'idle',
@@ -801,6 +833,57 @@ function updateXrGaugeStrip(strip, values, bars) {
     gauge.userData.barFill.scale.x = Math.max(fill, 0.02);
     gauge.userData.barFill.position.x = -0.065 + fill * 0.065;
   });
+}
+
+function updateWorldWindowScene(windowGroup, aircraft) {
+  if (!windowGroup || !windowGroup.userData.dynamic) {
+    return;
+  }
+  const pitch = aircraft.pitch || 0;
+  const roll = aircraft.roll || 0;
+  const heading = normalizeHeadingValue(aircraft.heading || 0);
+  const airspeed = Math.max(aircraft.airspeed || 0, 0);
+  const frameDrift = sceneState.frameCount * (0.0007 + airspeed * 0.00008);
+  const sceneScroll = (heading / 360) * 0.72 + frameDrift + (aircraft.z || 0) * 0.012;
+  const horizonOffset = clamp(-pitch * 0.006, -0.075, 0.075);
+  windowGroup.userData.horizonOffset = horizonOffset;
+  windowGroup.userData.sceneScroll = sceneScroll;
+
+  const horizon = windowGroup.userData.horizon;
+  if (horizon) {
+    horizon.position.y = -0.03 + horizonOffset;
+    horizon.rotation.z = THREE.MathUtils.degToRad(clamp(-roll * 0.24, -8, 8));
+  }
+
+  const runway = windowGroup.userData.runway;
+  const runwayLine = windowGroup.userData.runwayLine;
+  const runwayX = wrapSceneOffset(sceneScroll * 0.7, 0.5) * 0.18;
+  [runway, runwayLine].forEach((mesh) => {
+    if (!mesh) {
+      return;
+    }
+    mesh.position.x = runwayX;
+    mesh.position.y = -0.12 + horizonOffset * 0.35;
+    mesh.rotation.z = THREE.MathUtils.degToRad(clamp(-roll * 0.35, -10, 10));
+    mesh.scale.x = 1 + clamp(airspeed / 55, 0, 0.35);
+  });
+
+  (windowGroup.userData.buildings || []).forEach((building, index) => {
+    const wrapped = wrapSceneOffset(building.userData.baseX - sceneScroll * (0.18 + index * 0.018), 0.48);
+    building.position.x = wrapped;
+    building.position.y = building.userData.baseY + horizonOffset * 0.28;
+  });
+
+  (windowGroup.userData.clouds || []).forEach((cloud, index) => {
+    const wrapped = wrapSceneOffset(cloud.userData.baseX - sceneScroll * (0.08 + index * 0.015), 0.5);
+    cloud.position.x = wrapped;
+    cloud.position.y = cloud.userData.baseY + horizonOffset * 0.18;
+  });
+}
+
+function wrapSceneOffset(value, halfWidth) {
+  const width = halfWidth * 2;
+  return ((((value + halfWidth) % width) + width) % width) - halfWidth;
 }
 
 function updateGrabAffordance(group, grabbed, connected) {
