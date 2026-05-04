@@ -291,28 +291,28 @@ function makeMissionPanel() {
   const group = new THREE.Group();
   group.position.set(0, -0.064, 0.036);
   const backing = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.09, 0.15),
+    new THREE.PlaneGeometry(1.09, 0.18),
     new THREE.MeshBasicMaterial({ color: 0x0b1218, transparent: true, opacity: 0.22 })
   );
   backing.position.z = 0.001;
-  const title = makeTextSprite('Mission', 620, 64, { fontSize: 29, align: 'left', maxLines: 1, background: 'rgba(0,0,0,0)' });
-  title.scale.set(0.51, 0.048, 1);
-  title.position.set(-0.255, 0.048, 0.006);
+  const title = makeTextSprite('Mission', 560, 64, { fontSize: 27, align: 'left', maxLines: 1, maxWidth: 520, background: 'rgba(0,0,0,0)' });
+  title.scale.set(0.47, 0.046, 1);
+  title.position.set(-0.285, 0.058, 0.006);
   const step = makeTextSprite('Step', 190, 54, { fontSize: 25, maxLines: 1, background: 'rgba(0,0,0,0)' });
   step.scale.set(0.18, 0.044, 1);
-  step.position.set(0.42, 0.048, 0.006);
-  const prompt = makeTextSprite('', 720, 82, { fontSize: 23, weight: 600, align: 'left', maxLines: 2, lineHeight: 27, background: 'rgba(0,0,0,0)' });
-  prompt.scale.set(0.72, 0.078, 1);
-  prompt.position.set(0.015, -0.01, 0.006);
+  step.position.set(0.42, 0.058, 0.006);
+  const prompt = makeTextSprite('', 620, 92, { fontSize: 21, weight: 600, align: 'left', maxLines: 2, maxWidth: 570, lineHeight: 25, background: 'rgba(0,0,0,0)' });
+  prompt.scale.set(0.58, 0.064, 1);
+  prompt.position.set(-0.055, 0.006, 0.006);
   const missionButtons = ['mission-1', 'mission-2', 'mission-3', 'mission-4', 'mission-5', 'mission-6'].map((missionId, index) => {
     const button = makeXrButton(String(index + 1).padStart(2, '0'), 0.116, 'mission', missionId);
-    button.position.set(-0.405 + index * 0.124, -0.067, 0.01);
+    button.position.set(-0.405 + index * 0.124, -0.091, 0.01);
     return button;
   });
   const restartButton = makeXrButton('Restart', 0.15, 'restart');
-  restartButton.position.set(0.325, -0.067, 0.01);
+  restartButton.position.set(0.325, -0.091, 0.01);
   const nextButton = makeXrButton('Next', 0.13, 'next');
-  nextButton.position.set(0.485, -0.067, 0.01);
+  nextButton.position.set(0.485, -0.091, 0.01);
   group.add(backing, title, step, prompt, ...missionButtons, restartButton, nextButton);
   group.userData.title = title;
   group.userData.step = step;
